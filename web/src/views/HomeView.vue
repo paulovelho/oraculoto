@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { getDraw, getOraculotoBets } from '@/api'
+import { getDraw, getOraculotoBet, getOraculotoBets } from '@/api'
 import BetResult from '@/components/BetResult.vue'
 import DrawBalls from '@/components/DrawBalls.vue'
 import LoadError from '@/components/LoadError.vue'
@@ -22,22 +22,23 @@ const next = computed(() => (page.value?.items[0]?.status === 'pending' ? page.v
 // list, newest first; -1 when there's none yet.
 const pastIndex = computed(() => page.value?.items.findIndex((b) => b.status !== 'pending') ?? -1)
 
-// Stepping back through older bets: `older` bets behind the newest past one. With limit 1, page
-// N is the bet at index N - 1, so any one of them is a single request.
+// Stepping back one contest at a time: `older` contests behind the newest past bet, each loaded
+// by its number (GET /oraculoto/{contest}). A 404 means no bet on that contest: the panel says so
+// and "Concurso anterior" stops there.
 const older = ref(0)
+const newestPast = computed(() => page.value?.items[pastIndex.value] ?? null)
+const shownContest = computed(() => (newestPast.value ? newestPast.value.contest - older.value : null))
 const {
-  data: olderPage,
+  data: olderBet,
   error: olderError,
   run: runOlder,
-} = useLoad(() => getOraculotoBets(pastIndex.value + older.value + 1, 1))
+} = useLoad(() => getOraculotoBet(shownContest.value!))
 watch(older, (n) => n > 0 && runOlder())
+const noBet = computed(() => older.value > 0 && olderError.value?.code === 'not_found')
 
-// The bet shown in the past panel; null while an older one loads.
-const past = computed(() => {
-  if (older.value === 0) return page.value?.items[pastIndex.value] ?? null
-  return olderPage.value?.items[0] ?? null
-})
-const hasOlder = computed(() => !!page.value && pastIndex.value + older.value + 1 < page.value.total)
+// The bet shown in the past panel; null while an older one loads (or when there's none).
+const past = computed(() => (older.value === 0 ? newestPast.value : olderBet.value))
+const hasOlder = computed(() => !noBet.value && (shownContest.value ?? 0) > 1)
 // The contest it hasn't bet on yet: after the latest draw (from /health), or after its own last bet.
 const nextContest = computed(() => {
   const newest = page.value?.items[0]
@@ -99,7 +100,12 @@ watch(pastContest, () => runDraw())
       <section v-if="pastIndex >= 0" class="block bet bet--center">
         <p class="eyebrow">{{ older === 0 ? 'Aposta passada' : 'Aposta anterior' }}</p>
 
-        <LoadError v-if="older > 0 && olderError" :error="olderError" @retry="runOlder" />
+        <template v-if="noBet">
+          <h2 class="bet__title">Concurso {{ formatInt(shownContest!) }}</h2>
+          <p class="notice">O Oraculoto não apostou neste concurso. Não há apostas mais antigas.</p>
+        </template>
+
+        <LoadError v-else-if="older > 0 && olderError" :error="olderError" @retry="runOlder" />
 
         <template v-else-if="past">
           <h2 class="bet__title">
@@ -134,8 +140,8 @@ watch(pastContest, () => runDraw())
         </template>
 
         <nav class="pager" aria-label="Apostas anteriores">
-          <button type="button" class="btn btn--ghost" :disabled="!hasOlder" @click="older++">‹ Mais antiga</button>
-          <button type="button" class="btn btn--ghost" :disabled="older === 0" @click="older--">Mais recente ›</button>
+          <button type="button" class="btn btn--ghost" :disabled="!hasOlder" @click="older++">‹ Concurso anterior</button>
+          <button type="button" class="btn btn--ghost" :disabled="older === 0" @click="older--">Próximo concurso ›</button>
         </nav>
       </section>
     </template>

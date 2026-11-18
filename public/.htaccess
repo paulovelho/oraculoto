@@ -17,6 +17,14 @@ RewriteRule ^ - [L]
 RewriteRule ^api/ index.cgi [L]
 RewriteRule ^ index.html [L]
 
+# The host's default ExpiresDefault stamps "max-age=172800" on everything, the API included,
+# which kept /health (and so the whole session cache) two days stale. The API sets its own.
+<IfModule mod_expires.c>
+  <Files "index.cgi">
+    ExpiresActive Off
+  </Files>
+</IfModule>
+
 # Hashed assets never change; index.html must always be revalidated.
 <IfModule mod_headers.c>
   <FilesMatch "^index\.html$">

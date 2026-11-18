@@ -22,6 +22,15 @@ def create_app() -> FastAPI:
         redoc_url=None,
     )
     install_handlers(app)
+
+    @app.middleware("http")
+    async def _no_store_by_default(request, call_next):
+        # Answers change with every new contest and nothing says when that is, so the browser
+        # keeps nothing unless the route says otherwise (/stats/heat sets its own Cache-Control).
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     app.include_router(service.router, prefix=PREFIX)
 
     if mode == "none":

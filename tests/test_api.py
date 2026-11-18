@@ -484,3 +484,9 @@ def test_backtest_bad_input(client, params, message):
 
 def test_backtest_needs_a_function(client):
     assert get(client, "/games/megasena/backtest", 400)["code"] == "invalid_input"
+
+
+def test_responses_are_not_stored_by_default(client):
+    # The host stamps a 2-day max-age on anything without its own; the API must always set one.
+    assert client.get(PREFIX + "/health").headers["cache-control"] == "no-store"
+    assert client.get(PREFIX + "/nope").headers["cache-control"] == "no-store"

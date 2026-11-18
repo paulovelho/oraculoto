@@ -39,7 +39,11 @@ export function buildUrl(path: string, query: Query = {}): string {
 export async function request<T>(path: string, query?: Query, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
+    // `no-store` unless the caller says otherwise: the host's 2-day max-age (now off, but still
+    // sitting in browsers) must never answer for the API. Our own session cache (lib/cache) is
+    // the only cache, and it knows when a new contest arrives.
     response = await fetch(buildUrl(path, query), {
+      cache: 'no-store',
       ...init,
       headers: { Accept: 'application/json', ...init.headers },
     })
