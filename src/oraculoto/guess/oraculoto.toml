@@ -14,7 +14,7 @@ version = 3
 # Every ball that didn't come out in any of the last `window` contests, most absent first.
 [[step]]
 type = "missing"
-window = 52
+window = 42
 
 # The absent balls ("Ausente há" over the whole history, above `absent_over`) and the triples that
 # came out exactly MAX - `offset` times (0 = MAX itself). Most absent ball first, the first one in
@@ -45,11 +45,11 @@ start = 1
 [[step]]
 type = "lone_position"
 measure = "count"
-window = 52
+window = 42
 start = 2
 
 [[step]]
 type = "lone_position"
 measure = "absence"
-window = 52
+window = 42
 start = 1
